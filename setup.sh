@@ -237,6 +237,45 @@ echo "Installing LongCat..."
 run setup_longcat
 
 # ========================================
+# LONGCAT PYTHON SYMLINK FIX
+# ========================================
+
+patch_longcat() {
+    local f="$NODES/ComfyUI_zura_nodes/longcat.py"
+
+    if [ ! -f "$f" ]; then
+        echo "ERROR: LongCat source file missing."
+        return 1
+    fi
+
+    if grep -Fq 'value = value.absolute() if key == "python" else value.resolve()' "$f"; then
+        echo "SKIPPING: LongCat already patched."
+        return 0
+    fi
+
+    if ! grep -Fq 'value = value.resolve()' "$f"; then
+        echo "WARNING: LongCat source changed. Review patch."
+        return 1
+    fi
+
+    if [ ! -f "$f.bak" ]; then
+        cp "$f" "$f.bak" || return 1
+    fi
+
+    sed -i 's/value = value.resolve()/value = value.absolute() if key == "python" else value.resolve()/' "$f" || return 1
+
+    grep -Fq 'value = value.absolute() if key == "python" else value.resolve()' "$f" || return 1
+
+    echo "SUCCESS: LongCat Python path patched."
+}
+
+run patch_longcat
+
+echo "Verifying LongCat runtime..."
+
+run "$MODELS/ZuraLongCat/.venv/bin/python" -u -c "import numpy,torch,torchaudio,transformers,librosa,soundfile; print('LONGCAT DEPENDENCIES OK'); print(torch.cuda.get_device_name(0))"
+
+# ========================================
 # INSTALLATION SUMMARY
 # ========================================
 
